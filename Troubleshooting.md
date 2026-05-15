@@ -85,7 +85,7 @@ Or set `exporter.append_mode = true` and `exporter.csv.export = true` to stream 
 
 | Error | Fix |
 |-------|-----|
-| `Missing required field: status` on Condition | Upgrade to latest Symthea; default `status` was added |
+| `Missing required field: status` on Condition | Upgrade to latest Synthea; default `status` was added |
 | `Unknown resource type` | Ensure server supports FHIR R4 (not DSTU2 / STU3) |
 | `Narrative required` | Set `exporter.fhir.transaction_bundle = false` and use `collection` type |
 | Duplicate patient IDs | Run with `exporter.use_uuid_filenames = true` |
@@ -136,6 +136,6 @@ Or add `-c` with a properties file that enables it.
 
 ## Getting more help
 
-- [GitHub Issues](https://github.com/TIET-AI/tietai-symthea/issues) — bug reports and feature requests
-- [GitHub Discussions](https://github.com/TIET-AI/tietai-symthea/discussions) — questions and community help
+- [GitHub Issues](https://github.com/TIET-AI/tietai-synthea/issues) — bug reports and feature requests
+- [GitHub Discussions](https://github.com/TIET-AI/tietai-synthea/discussions) — questions and community help
 - Run with `--log-level debug` for verbose output that usually pinpoints the problem

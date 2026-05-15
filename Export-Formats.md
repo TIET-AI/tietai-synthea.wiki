@@ -1,6 +1,6 @@
 # Export Formats
 
-Symthea can export synthetic patient data in three formats: **FHIR R4**, **CSV**, and **JSON**. Each is controlled independently in `synthea.properties`.
+Synthea can export synthetic patient data in three formats: **FHIR R4**, **CSV**, and **JSON**. Each is controlled independently in `synthea.properties`.
 
 ## FHIR R4 (default)
 
@@ -117,7 +117,7 @@ print(diabetic_patients[["FIRST", "LAST", "BIRTHDATE", "GENDER"]].head())
 
 ## JSON (raw)
 
-Raw JSON export writes the internal Symthea patient object, before FHIR mapping. Useful for debugging modules or building custom exporters.
+Raw JSON export writes the internal Synthea patient object, before FHIR mapping. Useful for debugging modules or building custom exporters.
 
 ### Enable
 

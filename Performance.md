@@ -2,7 +2,7 @@
 
 ## Multi-Threading
 
-Symthea uses a `ThreadPoolExecutor` internally. Pass `--threads N` or set `generate.thread_pool_size` in the config:
+Synthea uses a `ThreadPoolExecutor` internally. Pass `--threads N` or set `generate.thread_pool_size` in the config:
 
 ```bash
 # Use 8 threads
@@ -84,7 +84,7 @@ For large runs, FHIR output produces one file per patient — on spinning disks 
 
 ## Distributed Generation
 
-For populations > 1 million, run multiple Symthea processes with non-overlapping seed ranges:
+For populations > 1 million, run multiple Synthea processes with non-overlapping seed ranges:
 
 ```bash
 # Process A: patients 0–499 999

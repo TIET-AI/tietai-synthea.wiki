@@ -1,6 +1,6 @@
 # Architecture
 
-This page explains Symthea's internal design — how the simulation engine, world model, module system, and exporters fit together.
+This page explains Synthea's internal design — how the simulation engine, world model, module system, and exporters fit together.
 
 ## High-Level Overview
 
@@ -29,7 +29,7 @@ CLI / Python API
 ## Project Structure
 
 ```
-tietai-symthea/
+tietai-synthea/
 ├── pyproject.toml              # UV project config + dependencies
 ├── resources/
 │   ├── modules/                # 231 disease modules (JSON state machines)

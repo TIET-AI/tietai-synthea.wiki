@@ -1,6 +1,6 @@
 # Disease Modules
 
-Symthea ships with **231 disease modules** — JSON-based state machines that simulate the progression of conditions over a patient's lifetime.
+Synthea ships with **231 disease modules** — JSON-based state machines that simulate the progression of conditions over a patient's lifetime.
 
 ## Module Categories
 

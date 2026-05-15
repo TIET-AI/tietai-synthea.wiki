@@ -1,6 +1,6 @@
 # Python API
 
-Symthea exposes a full Python API for integrating synthetic patient generation into your own pipelines.
+Synthea exposes a full Python API for integrating synthetic patient generation into your own pipelines.
 
 ## Installation
 

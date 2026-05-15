@@ -1,13 +1,13 @@
 # Contributing
 
-Thank you for contributing to TietAI Symthea! This guide covers the workflow for bug fixes, new features, and new disease modules.
+Thank you for contributing to TietAI Synthea! This guide covers the workflow for bug fixes, new features, and new disease modules.
 
 ## Getting Started
 
 ```bash
 # Fork the repo on GitHub, then clone your fork
-git clone https://github.com/<your-username>/tietai-symthea.git
-cd tietai-symthea
+git clone https://github.com/<your-username>/tietai-synthea.git
+cd tietai-synthea
 
 # Set up development environment
 uv venv
@@ -59,9 +59,9 @@ Refer to the [Disease Modules](Disease-Modules) page for the full JSON schema re
 
 ## Reporting Bugs
 
-Open an issue at [GitHub Issues](https://github.com/TIET-AI/tietai-symthea/issues) with:
+Open an issue at [GitHub Issues](https://github.com/TIET-AI/tietai-synthea/issues) with:
 
-- Symthea version (`uv run synthea --version`)
+- Synthea version (`uv run synthea --version`)
 - Python version (`python --version`)
 - OS and architecture
 - Command or code that reproduces the bug
@@ -70,7 +70,7 @@ Open an issue at [GitHub Issues](https://github.com/TIET-AI/tietai-symthea/issue
 
 ## Requesting Features
 
-Open a [GitHub Discussion](https://github.com/TIET-AI/tietai-symthea/discussions) in the **Ideas** category before opening a PR for large changes. This avoids duplicate effort and ensures alignment.
+Open a [GitHub Discussion](https://github.com/TIET-AI/tietai-synthea/discussions) in the **Ideas** category before opening a PR for large changes. This avoids duplicate effort and ensures alignment.
 
 ## Code Style
 
@@ -82,4 +82,4 @@ Open a [GitHub Discussion](https://github.com/TIET-AI/tietai-symthea/discussions
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the [Apache License 2.0](https://github.com/TIET-AI/tietai-symthea/blob/main/LICENSE).
+By contributing, you agree that your contributions will be licensed under the [Apache License 2.0](https://github.com/TIET-AI/tietai-synthea/blob/main/LICENSE).
