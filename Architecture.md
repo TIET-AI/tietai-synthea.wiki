@@ -11,9 +11,9 @@ CLI / Python API
  Generator
   ├── reads GeneratorOptions + Config
   ├── loads Demographics data
-  ├── spins up N worker threads
+  ├── spins up N worker processes (one Generator each)
   │
-  └── per thread:
+  └── per worker:
         Person (seed)
           │
           ▼
@@ -21,7 +21,6 @@ CLI / Python API
         ├── Birth → initialise attributes
         ├── for each time step (default: 1 week):
         │     ├── run all Module state machines
-        │     ├── apply growth charts / vital updates
         │     └── check for death condition
         └── Export (FHIR / CSV / JSON)
 ```
@@ -31,26 +30,24 @@ CLI / Python API
 ```
 tietai-synthea/
 ├── pyproject.toml              # UV project config + dependencies
-├── resources/
-│   ├── modules/                # 231 disease modules (JSON state machines)
-│   │   ├── allergies/
-│   │   ├── breast_cancer/
-│   │   ├── covid19/
-│   │   └── *.json
-│   ├── geography/              # Census demographic data
-│   ├── providers/              # Healthcare facility CSVs (15 files)
-│   ├── payers/                 # Insurance payer data
-│   ├── costs/                  # Cost tables (14 files)
-│   ├── lookup_tables/          # Transition probability tables
-│   ├── cdc_growth_charts.json  # CDC growth data
-│   ├── immunization_schedule.json
-│   └── synthea.properties      # Default configuration
 ├── src/synthea/
+│   ├── resources/              # Bundled data, shipped inside the package
+│   │   ├── modules/            # 99 top-level modules, 256 JSON files with submodules
+│   │   │   ├── allergies/
+│   │   │   ├── breast_cancer/
+│   │   │   ├── covid19/
+│   │   │   └── *.json
+│   │   ├── cdc_growth_charts.json     # bundled, not yet read — see Known Limitations
+│   │   ├── immunization_schedule.json # bundled, not yet read
+│   │   ├── names.yml                  # bundled, not yet read
+│   │   ├── biometrics.yml             # bundled, not yet read
+│   │   └── synthea.properties         # Default configuration
 │   ├── engine/
-│   │   ├── generator.py        # Orchestration: threads, lifecycle
+│   │   ├── generator.py        # Orchestration: workers, lifecycle
 │   │   ├── module.py           # Module loader and runner
 │   │   ├── state.py            # All state type implementations
 │   │   ├── transition.py       # Transition evaluation
+│   │   ├── values.py           # GMF value forms and distributions (1.1.0)
 │   │   └── logic.py            # Condition / logic evaluation
 │   ├── world/
 │   │   ├── person.py           # Patient model (attributes + health record)
@@ -63,13 +60,19 @@ tietai-synthea/
 │   │   ├── fhir.py             # FHIR R4 serialiser
 │   │   └── exporter.py         # Base exporter + dispatch
 │   ├── helpers/
-│   │   └── config.py           # synthea.properties reader/writer
+│   │   ├── config.py           # synthea.properties reader/writer
+│   │   ├── resources.py        # Locates bundled package data
+│   │   └── rng.py              # Deterministic seed derivation (1.1.0)
 │   └── cli.py                  # Click CLI entry point
 ├── tests/
 │   ├── test_person.py
 │   ├── test_state.py
 │   ├── test_generator.py
-│   └── test_integration.py
+│   ├── test_integration.py
+│   ├── test_values.py            # GMF value forms (1.1.0)
+│   ├── test_determinism.py       # Seed reproducibility (1.1.0)
+│   ├── test_diagnosis_timing.py  # Onset vs diagnosis (1.1.0)
+│   └── test_end_states.py        # Ending conditions/medications (1.1.0)
 └── examples/
     ├── basic_generation.py
     ├── custom_module.py
@@ -85,7 +88,7 @@ The central orchestrator. Responsibilities:
 - Parse `GeneratorOptions` and load `Config`
 - Load demographic distributions from `resources/geography/`
 - Assign each patient a birth date, location, gender, race/ethnicity, and socioeconomic status
-- Run the lifecycle simulation (single-threaded or via `ThreadPoolExecutor`)
+- Run the lifecycle simulation (in-process, or across worker processes via `ProcessPoolExecutor`)
 - Dispatch each completed `Person` to the configured exporters
 
 ### Module System (`engine/module.py`, `engine/state.py`, `engine/transition.py`)
@@ -112,22 +115,28 @@ Modules are **composable**: any state can call a submodule via `CallSubmodule`, 
 
 `exporter.py` reads the config and dispatches completed `Person` objects to:
 - `FHIRExporter` — serialises the health record to a FHIR R4 Bundle
-- `CSVExporter` — appends rows to per-resource CSV files
 - `JSONExporter` — dumps the raw Python object as JSON
 
-Exporters are stateless; multiple threads write to separate files or use file locks for CSV append mode.
+> `exporter.csv.export` and `exporter.ccda.export` appear in the configuration but are **not implemented**. Enabling CSV raises an import error. See [Known Limitations](Known-Limitations).
+
+Exporters are stateless and each worker process writes its own files.
 
 ## Threading Model
 
 ```
-Main thread
-  └─ ThreadPoolExecutor (N workers)
-        ├─ Worker 1: Person(seed=0) ... Person(seed=k)
-        ├─ Worker 2: Person(seed=k+1) ...
+Parent process
+  └─ ProcessPoolExecutor (N workers, one Generator built per worker)
+        ├─ Worker 1: patient indices assigned by the pool
+        ├─ Worker 2: ...
         └─ Worker N: ...
+              each returns its statistics delta, merged by the parent
 ```
 
-Each worker operates on independent `Person` objects with no shared mutable state. The RNG is seeded per-patient (`seed + patient_index`), so results are reproducible when `--threads 1` is used (thread-order is deterministic); with multiple threads, generation order is non-deterministic but each individual patient is still reproducible given the same seed.
+Each worker operates on independent `Person` objects with no shared mutable state, and builds its `Generator` once when it starts rather than having one pickled per patient.
+
+Every patient's seed is derived from `(population seed, patient index)` with SHA-256, so **a run is fully reproducible regardless of worker count**: `--threads 8` produces the same population as `--threads 1`, byte for byte. No draw during simulation touches Python's global `random` module. See [Reproducibility](Reproducibility).
+
+*Before 1.1.0 the seed was `seed + patient_index`, draws came from the global `random` module, and worker results were discarded so a parallel run reported zero patients generated.*
 
 ## Data Flow
 
@@ -144,6 +153,16 @@ synthea.properties
       │
       └── Exporters
             ├── FHIRExporter → output/fhir/*.json
-            ├── CSVExporter  → output/csv/*.csv
             └── JSONExporter → output/json/*.json
 ```
+
+
+## Threading model note (1.1.0)
+
+The `Threading Model` heading above is historical; generation uses **processes**, not threads. `--threads N` sets the worker-process count.
+
+## See also
+
+- [Reproducibility](Reproducibility) — the seed model in detail
+- [Module Value Forms](Module-Value-Forms) — how a state resolves its value
+- [Known Limitations](Known-Limitations)

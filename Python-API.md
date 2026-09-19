@@ -5,9 +5,13 @@ Synthea exposes a full Python API for integrating synthetic patient generation i
 ## Installation
 
 ```bash
-uv pip install -e .
-# or
-pip install -e .
+pip install tietai-synthea
+```
+
+For a source checkout:
+
+```bash
+uv pip install -e .   # or: pip install -e .
 ```
 
 ## Core Classes
@@ -19,6 +23,9 @@ pip install -e .
 | `Person` | `synthea.world.person` | Represents a single patient and their health state |
 | `Config` | `synthea.helpers.config` | Reads and writes `synthea.properties` values |
 | `FHIRExporter` | `synthea.export.fhir` | Serializes a `Person` to a FHIR R4 bundle |
+| `HealthRecord` | `synthea.world.health_record` | The patient's clinical event log |
+| `value_for`, `duration_for` | `synthea.engine.values` | Resolve a module state's value or duration *(1.1.0)* |
+| `derive_seed`, `resolve_seed` | `synthea.helpers.rng` | Deterministic seed derivation *(1.1.0)* |
 
 ## Quick Start
 
@@ -48,24 +55,38 @@ uv run python my_script.py
 ## GeneratorOptions
 
 ```python
+from datetime import datetime
 from synthea import GeneratorOptions
 
 opts = GeneratorOptions()
 
-opts.population_size   = 100        # Number of patients
-opts.seed              = 42         # Random seed (None = random)
-opts.clinician_seed    = None       # Separate clinician seed
-opts.state             = "Texas"    # US state
-opts.city              = "Austin"   # City within state
-opts.gender            = None       # "M", "F", or None (both)
-opts.age_range         = "20-65"    # Age filter string or None
-opts.modules           = []         # Module names to enable ([] = all)
-opts.threads           = 4          # Worker threads
-opts.output_dir        = "./output" # Output directory
-opts.config_path       = None       # Path to .properties file
-opts.reference_date    = None       # datetime object or None (today)
-opts.only_dead         = False      # Emit only deceased patients
+opts.population_size     = 100      # Number of patients
+opts.seed                = 42       # Population seed (None = non-reproducible)
+opts.clinician_seed      = None     # Separate clinician stream; derived from seed if None
+opts.state               = "Texas"  # US state
+opts.city                = "Austin" # City within state
+opts.gender              = None     # "M", "F", or None (both)
+opts.min_age             = 20       # Lower age bound
+opts.max_age             = 65       # Upper age bound
+opts.threads             = 4        # Worker *processes*
+opts.reference_date      = datetime(2020, 1, 1)  # Simulation "today"; defaults to now
+opts.end_date            = None     # Stop earlier than reference_date; None = reference_date
+opts.only_dead_patients  = False    # Emit only deceased patients
+opts.overflow_population = 0
+opts.keep_patients_path  = None     # File of patient ids to keep
+opts.log_level           = "info"
 ```
+
+> **Output location is a config setting, not an option.** Use
+> `config.set("exporter.baseDirectory", "./output")` and pass the `Config` to the
+> `Generator`, or `-o` on the command line.
+
+> **Pin `reference_date` for reproducibility.** It defaults to *now*, so two runs on
+> different days simulate to different end dates and produce different patients even
+> with the same seed. See [Reproducibility](Reproducibility).
+
+> **Enabling specific modules** is done through config keys, not an options field:
+> `config.set(f"generate.{module_name}", False)` for each module you want off.
 
 ## Working with Individual Patients
 
@@ -94,7 +115,7 @@ generator._simulate_life(person)
 
 # Export to FHIR R4
 exporter = FHIRExporter(generator.config, Path("./output"))
-output_file = exporter.export(person, index=0)
+output_file = exporter.export(person, 0)   # second argument is the simulation time
 print(f"FHIR bundle written to: {output_file}")
 ```
 
@@ -123,6 +144,13 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     for f in concurrent.futures.as_completed(futures):
         r = f.result()
         print(f"{r['state']}: {r['total_generated']} patients")
+```
+
+Each `Generator` already parallelises internally via `opts.threads`, which spawns
+worker **processes**. Nesting that inside your own pool is usually slower, not
+faster — prefer one `Generator` with a higher `threads` value.
+
+```python
 ```
 
 ## Streaming / Generator Pattern
@@ -190,15 +218,58 @@ generator.run()
 
 ## Stats Object
 
-After `generator.run()`, `generator.stats` contains:
+After `generator.run()`, `generator.stats` contains exactly these four keys:
 
 ```python
 {
     "total_generated": 100,
     "living": 87,
     "dead": 13,
-    "total_encounters": 4521,
-    "total_medications": 2103,
-    "elapsed_seconds": 12.4,
+    "rejected": 0,
 }
 ```
+
+Counts of encounters, medications and elapsed time are **not** in `stats`; earlier
+versions of this page listed them in error. Derive clinical counts from the exported
+bundles, or from `person.record` when you hold the `Person`.
+
+*Since 1.1.0 these totals are also correct for parallel runs — worker results used to
+be discarded, so `--threads N` always reported zero.*
+
+
+## Reproducible generation *(1.1.0)*
+
+```python
+from synthea.helpers.rng import derive_seed
+
+derive_seed(42, 0)          # 17395415385865885532 — stable across runs and machines
+```
+
+Every draw during simulation comes from `person.random`, a `random.Random` seeded from
+`(population seed, patient index)`. If you write a custom state or exporter, use
+`person.random` rather than the global `random` module, or you will break
+reproducibility. See [Reproducibility](Reproducibility).
+
+## Reading the health record directly
+
+```python
+person.record.conditions        # every Condition, with .time (onset) and .end_time
+person.record.medications
+person.record.encounters
+person.record.observations
+
+# Since 1.1.0: find entries again
+person.record.find_by_state("hypertension", "Onset_Hypertension")
+person.record.find_by_codes(codes, person.record.conditions)
+person.record.new_id()          # reproducible UUID for a record entry
+```
+
+A condition's `time` is its **onset**; `condition.encounter` is the visit that
+diagnosed it, and may be `None` if no visit has found it yet. See
+[Module Value Forms](Module-Value-Forms).
+
+## See also
+
+- [Reproducibility](Reproducibility)
+- [Module Value Forms](Module-Value-Forms)
+- [Known Limitations](Known-Limitations) — note that generated patients currently have no names or vital signs
