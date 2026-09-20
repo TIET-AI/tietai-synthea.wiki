@@ -1,6 +1,6 @@
 # Export Formats
 
-*Accurate as of 1.3.0.*
+*Accurate as of 1.4.0.*
 
 Three exporters work: **FHIR R4**, **plain-text notes**, and **raw JSON**. Each is controlled independently in `synthea.properties`.
 
@@ -69,6 +69,73 @@ Bundles are validated against the R4B models from `fhir.resources` in CI. A gene
 - **0** dangling `urn:uuid:` references
 
 That last one matters for transaction bundles. Resources are emitted in dependency order — goals and the care team before the CarePlan that references them, reports after their Observations, and the `Provenance` last because it targets everything else — because a transaction bundle is applied in order and a reference to an entry that does not exist yet will not resolve.
+
+### Export profiles
+
+Which implementation guide the bundle is shaped for. *Since 1.4.0.*
+
+```bash
+synthea -p 100 --profile ips
+```
+
+```properties
+exporter.fhir.profile = ips
+```
+
+| Profile | Bundle | What you get |
+|---|---|---|
+| `us-core` | transaction | The default. US Core profiles, race and ethnicity extensions. |
+| `ips` | **document** | International Patient Summary: one Composition-led document with ordered sections. |
+| `ehds` | **document per category** | EHDS priority categories: patient summary, ePrescription, laboratory result, medical imaging report, discharge report. |
+| `none` | transaction | Valid R4 with no profile claims, for a consumer that has its own. |
+
+Selection is by specificity: this setting, else the [locale pack's](Locale-Packs)
+default, else US Core. `exporter.fhir.use_us_core_ig = false` still means
+`none`, so existing configuration files keep working.
+
+**US-specific extensions never appear in an international profile.** Race and
+ethnicity use American OMB categories, and emitting them for a country that
+does not record race would be inventing data.
+
+#### What an IPS document looks like
+
+```
+first entry: Composition
+sections: Problems, Medication Summary, Allergies and Intolerances,
+          Immunizations, Results, Procedures, Plan of Care
+```
+
+The three required sections — problems, medications, allergies — are emitted
+**even when empty**, carrying `nilknown` and "No known allergies":
+
+```json
+{
+  "title": "Allergies and Intolerances",
+  "emptyReason": {"coding": [{"code": "nilknown", "display": "Nil Known"}]},
+  "text": {"div": "<div ...>No known allergies and intolerances.</div>"}
+}
+```
+
+An *absent* allergies section means "we did not look", which is a different and
+more dangerous thing to tell a clinician than "none known". Optional sections
+are omitted when empty.
+
+#### EHDS
+
+One document per priority category, written into a subdirectory each:
+
+```
+output/fhir/
+├── patient-summary/
+├── eprescription/
+├── laboratory-result/
+├── medical-imaging/
+└── discharge-report/
+```
+
+A category with nothing in it produces no document — an empty discharge report
+is noise. Each document's references are closed over its own bundle, so it
+stands alone for whoever receives it.
 
 ### Transaction vs collection
 

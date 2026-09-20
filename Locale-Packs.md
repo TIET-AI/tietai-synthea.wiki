@@ -1,6 +1,6 @@
 # Locale Packs
 
-*Unreleased — on `dev`, will ship in 1.4.0.*
+*Since 1.4.0.*
 
 Everything country-specific — names, addresses, identifiers, coverage,
 currency, coding conventions, note language — lives in a **locale pack**, so
@@ -30,9 +30,8 @@ $ synthea --list-locales
            profile us-core, identifiers: SS, MR, DL, PPN
 ```
 
-Spain (`es`) is [#46](https://github.com/TIET-AI/tietai-synthea/issues/46) and
-needs the export profile work in
-[#47](https://github.com/TIET-AI/tietai-synthea/issues/47) first.
+Spain (`es`) is [#46](https://github.com/TIET-AI/tietai-synthea/issues/46).
+The export profile work it depends on shipped in 1.4.0, so it is next.
 
 ## The two rules
 

@@ -1,6 +1,6 @@
 # Architecture
 
-*Accurate as of 1.3.0.*
+*Accurate as of 1.4.0.*
 
 This page explains Synthea's internal design — how the simulation engine, world model, module system, and exporters fit together.
 
@@ -77,7 +77,12 @@ tietai-synthea/
 │   │   ├── location.py         # State / city / zip resolution
 │   │   ├── provider.py         # Facility and clinician assignment (1.3.0)
 │   │   └── payer.py            # Eligibility, plans, cost splitting (1.3.0)
+│   ├── locale/                 # Locale packs (1.4.0)
+│   │   ├── base.py             # LocalePack, IdentifierScheme, CodingPreferences
+│   │   ├── __init__.py         # Registry and entry-point discovery
+│   │   └── us.py               # The United States reference pack
 │   ├── export/
+│   │   ├── profiles.py         # US Core / IPS / EHDS export profiles (1.4.0)
 │   │   ├── fhir.py             # FHIR R4 serialiser, 26 resource types
 │   │   ├── exporter.py         # Base exporter + dispatch + TextExporter (1.3.0)
 │   │   ├── terminology.py      # Code system URIs and UCUM (1.2.0)

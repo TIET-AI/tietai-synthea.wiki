@@ -1,6 +1,6 @@
 # Configuration
 
-*Accurate as of 1.3.0.*
+*Accurate as of 1.4.0.*
 
 Synthea is configured via a `synthea.properties` file. The built-in defaults live at `resources/synthea.properties`; pass a custom file with `-c path/to/file.properties`.
 

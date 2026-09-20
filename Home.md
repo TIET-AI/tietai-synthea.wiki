@@ -2,7 +2,7 @@
 
 **Synthea** is TietAI's Python implementation of Synthea™, a Synthetic Patient Population Simulator that generates realistic (but not real) patient data and associated health records.
 
-> **Current release: [1.3.0](https://github.com/TIET-AI/tietai-synthea/releases/tag/v1.3.0)** — the record *around* the patient: where care happened, who gave it, who paid for it, and what the clinician wrote. Start with **[Known Limitations](Known-Limitations)** to judge whether the generator fits your use case today, and note that **generated output changes between releases**, so pin an exact version for any dataset you need to regenerate.
+> **Current release: [1.4.0](https://github.com/TIET-AI/tietai-synthea/releases/tag/v1.4.0)** — the generator stops being American by construction: pluggable [locale packs](Locale-Packs), selectable export profiles, and a configuration file that does what it says. A 1.3.0 seed reproduces the same population, which is the first time output has been stable across a release. Start with **[Known Limitations](Known-Limitations)** to judge whether the generator fits your use case today, and note that **generated output changes between releases**, so pin an exact version for any dataset you need to regenerate.
 
 ## Quick Navigation
 
