@@ -17,6 +17,7 @@
 | [Reproducibility](Reproducibility) | Seeds, determinism, and parallel generation |
 | [Export Formats](Export-Formats) | What ends up in a bundle, and in what shape |
 | [Performance & Scaling](Performance) | Measured cost per patient and how to run large populations |
+| [Locale Packs](Locale-Packs) | Generating for somewhere other than the United States |
 | [Known Limitations](Known-Limitations) | What does not work yet, and where it is tracked |
 | [Testing](Testing) | Running tests and writing new ones |
 | [Contributing](Contributing) | How to contribute to Synthea |
@@ -83,7 +84,7 @@ aspirin
 - **Full Generic Module Framework value support** — distributions, attribute and vital-sign sources, real durations ([details](Module-Value-Forms))
 - **Python API** — integrate generation into your own pipelines
 
-Some things described in the original project are **still not implemented here** — notably NDJSON bulk export, a CSV exporter, locale packs for anywhere outside the United States, and calibration against published population statistics. See [Known Limitations](Known-Limitations).
+Some things described in the original project are **still not implemented here** — notably NDJSON bulk export, a CSV exporter, and calibration against published population statistics. The [locale pack](Locale-Packs) architecture exists, but the United States is still the only pack. See [Known Limitations](Known-Limitations).
 
 ## Repository
 

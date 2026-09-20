@@ -44,18 +44,52 @@ exporter.fhir.transaction_bundle = true
 exporter.fhir.use_us_core = true
 ```
 
-> **Keys that are recognised but do nothing.** These appear in configuration
-> files written for upstream Synthea and are accepted without error, but
-> nothing in this implementation reads them: `exporter.append_mode`,
-> `exporter.only_living`, `exporter.fhir.server_url`,
-> `generate.reference_year`, `generate.modules.enabled`,
-> `generate.modules.disabled`, `generate.geography.state`,
-> `generate.geography.city`, `generate.geography.use_demographics`.
+```properties
+# Drop deceased patients at export. They are still generated, and still
+# counted in the run statistics.
+exporter.only_living = false
+
+# POST each patient's bundle to a FHIR server, as well as writing files.
+# A server that fails is logged and does not stop the run.
+exporter.fhir.server_url =
+exporter.fhir.server_timeout = 30
+```
+
+> **One key is still inert**: `exporter.append_mode`. It only means something
+> with a CSV exporter, which does not exist yet
+> ([#42](https://github.com/TIET-AI/tietai-synthea/issues/42)).
 >
-> To restrict modules use `-m` on the command line, for location use
-> `--state` / `--city` or the positional `LOCATION`, and for deceased-only
-> output use `--only-dead`. Posting bundles to a FHIR server is not
-> implemented; write the files and post them yourself.
+> Everything else documented on this page is read and acted on. If you set
+> something here and it appears to do nothing, that is a bug worth reporting.
+
+### Location, module selection and reference year
+
+```properties
+# A state, and optionally a city, to draw patients from.
+# The CLI's --state and --city win over these. A city without a state is
+# ignored with a warning, because city names are not unique across states.
+generate.geography.state =
+generate.geography.city =
+
+# Use census-derived age, sex and race distributions for that place.
+# Off falls back to built-in national defaults.
+generate.geography.use_demographics = true
+
+# Restrict which disease modules run. Comma or space separated names, as
+# printed by --list-modules. Core lifecycle modules always run, or patients
+# would lose their identity, growth and vital signs. 'disabled' wins over
+# 'enabled', and a filter matching nothing warns rather than silently
+# generating patients with no disease at all.
+generate.modules.enabled =
+generate.modules.disabled =
+
+# The year to treat as "now" when no explicit reference date is given.
+# The CLI's -r / --reference-date wins over this.
+generate.reference_year =
+
+# The locale pack to generate for. See --list-locales.
+generate.locale = us
+```
 
 ### Generator settings
 

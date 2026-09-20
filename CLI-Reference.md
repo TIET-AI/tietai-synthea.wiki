@@ -34,6 +34,8 @@ uv run synthea [OPTIONS] [LOCATION]...
 | `--keep-patients` | PATH | — | File with patient IDs to preserve across runs |
 | `--overflow` | INTEGER | — | Extra overflow population size |
 | `--graphviz` | TEXT | — | Write a Graphviz `.dot` file for the named module |
+| `--locale` | TEXT | `us` | Locale pack to generate for (unreleased; on `dev`) |
+| `--list-locales` | flag | — | Print the installed locale packs and exit |
 | `--list-modules` | flag | — | Print all available module names and exit |
 | `--version` | flag | — | Show version and exit |
 | `--help` | flag | — | Show help and exit |

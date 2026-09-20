@@ -4,7 +4,7 @@
 
 This page exists so you can judge whether the generator is fit for what you need before you build on it. Everything here is tracked, none of it is a regression, and the [CHANGELOG](https://github.com/TIET-AI/tietai-synthea/blob/main/CHANGELOG.md) carries the same list per release.
 
-Work is tracked across three milestones: [M1 engine correctness](https://github.com/TIET-AI/tietai-synthea/milestone/1) (closed), [M2 complete record](https://github.com/TIET-AI/tietai-synthea/milestone/2) (5 of 8 closed), and [M3 locale packs and platform integration](https://github.com/TIET-AI/tietai-synthea/milestone/3).
+Work is tracked across three milestones: [M1 engine correctness](https://github.com/TIET-AI/tietai-synthea/milestone/1) (closed), [M2 complete record](https://github.com/TIET-AI/tietai-synthea/milestone/2) (6 of 10 closed), and [M3 locale packs and platform integration](https://github.com/TIET-AI/tietai-synthea/milestone/3).
 
 ## The population is plausible, not calibrated
 
@@ -50,7 +50,11 @@ Working exporters: FHIR R4 (`exporter.fhir.export`), raw JSON (`exporter.json.ex
 
 Everything is US-shaped: English names, US census assumptions, ZIP codes, US providers and payers, OMB race categories, USD costs and US Core profiles.
 
-A pluggable locale-pack architecture is designed but not built ([#45](https://github.com/TIET-AI/tietai-synthea/issues/45)), with Spain as the first additional pack ([#46](https://github.com/TIET-AI/tietai-synthea/issues/46)). The standing design constraint is that localisation must be a pluggable pack — never country-specific behaviour in the engine — so the generator stays usable worldwide.
+**The locale-pack architecture now exists** ([#45](https://github.com/TIET-AI/tietai-synthea/issues/45), on `dev`, shipping in 1.4.0), but the United States is still the only pack. Identity, identifiers and conventions read from the pack; demographics, providers, payers, costs and the export profile are the next migration.
+
+So in practice the output is still US-shaped — but adding a country is now writing a pack rather than forking the generator. See [Locale Packs](Locale-Packs).
+
+Spain is [#46](https://github.com/TIET-AI/tietai-synthea/issues/46). The standing design constraint is that localisation must be a pluggable pack — never country-specific behaviour in the engine — so the generator stays usable worldwide.
 
 Export profile plugins for the International Patient Summary and EHDS priority categories are [#47](https://github.com/TIET-AI/tietai-synthea/issues/47).
 
