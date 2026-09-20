@@ -1,6 +1,8 @@
 # Disease Modules
 
-Synthea ships with **231 disease modules** — JSON-based state machines that simulate the progression of conditions over a patient's lifetime.
+*Accurate as of 1.3.0.*
+
+Synthea ships with **99 top-level disease modules** — JSON-based state machines that simulate the progression of conditions over a patient's lifetime. Counting submodules, that is 256 JSON files; a run loads 104 modules, the top-level ones plus the core lifecycle modules.
 
 ## Module Categories
 
@@ -43,7 +45,7 @@ Synthea ships with **231 disease modules** — JSON-based state machines that si
 ## Viewing All Modules
 
 ```bash
-# Print all 231 module names
+# Print every module name
 uv run synthea --list-modules
 
 # Visualise the state machine as a graph

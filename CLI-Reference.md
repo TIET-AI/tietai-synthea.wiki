@@ -1,5 +1,7 @@
 # CLI Reference
 
+*Accurate as of 1.3.0.*
+
 Full reference for the `synthea` command line interface.
 
 ## Usage
@@ -35,6 +37,32 @@ uv run synthea [OPTIONS] [LOCATION]...
 | `--list-modules` | flag | — | Print all available module names and exit |
 | `--version` | flag | — | Show version and exit |
 | `--help` | flag | — | Show help and exit |
+
+## `synthea fetch-data`
+
+45 MB of upstream census data is fetched on request rather than bundled.
+Loaders read the cache first and fall back to what ships with the package, so a
+run works without any of this and improves with it.
+
+```bash
+# What is available, how big it is, and whether you already have it
+synthea fetch-data --list
+
+# Fetch one or more datasets
+synthea fetch-data demographics
+synthea fetch-data demographics fipscodes
+```
+
+| Dataset | Size | Without it |
+|---|---|---|
+| `demographics` | 24.7 MB | Ages come from a built-in national distribution rather than per-city census data |
+| `veteran-demographics` | 18.6 MB | The veterans modules use general population distributions |
+| `fipscodes` | 2.8 MB | Patients are not linked to a county |
+| `facilities` | 9.5 MB | Nursing, rehabilitation, home health, dialysis, hospice and surgical centres are unavailable; hospitals, primary care and urgent care are already bundled |
+
+The cache location is printed by `--list` (on Windows, `%LOCALAPPDATA%\synthea\data`).
+
+> **Nothing downloads implicitly.** Generating patients never reaches the network — a test asserts this by making `urlopen` raise during a run. If you need an air-gapped run, you already have one.
 
 ## Examples
 
@@ -91,7 +119,7 @@ uv run synthea -p 100 -o /data/synthetic --state New\ York --city Albany
 # Verbose debug output
 uv run synthea -p 5 --log-level debug
 
-# List all 231 available modules
+# List every available module
 uv run synthea --list-modules
 
 # Use an isolated UV environment (no caching)

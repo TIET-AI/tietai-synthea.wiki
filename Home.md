@@ -2,7 +2,7 @@
 
 **Synthea** is TietAI's Python implementation of Synthea™, a Synthetic Patient Population Simulator that generates realistic (but not real) patient data and associated health records.
 
-> **Current release: [1.1.0](https://github.com/TIET-AI/tietai-synthea/releases/tag/v1.1.0)** — the engine-correctness release. Four defects meant large parts of every bundled module were silently doing nothing. Start with **[Known Limitations](Known-Limitations)** to judge whether the generator fits your use case today, and note that **generated output changes between releases**, so pin an exact version for any dataset you need to regenerate.
+> **Current release: [1.3.0](https://github.com/TIET-AI/tietai-synthea/releases/tag/v1.3.0)** — the record *around* the patient: where care happened, who gave it, who paid for it, and what the clinician wrote. Start with **[Known Limitations](Known-Limitations)** to judge whether the generator fits your use case today, and note that **generated output changes between releases**, so pin an exact version for any dataset you need to regenerate.
 
 ## Quick Navigation
 
@@ -15,8 +15,8 @@
 | [Disease Modules](Disease-Modules) | The included modules and how to write custom ones |
 | [Module Value Forms](Module-Value-Forms) | Distributions, attribute sources and durations in a module |
 | [Reproducibility](Reproducibility) | Seeds, determinism, and parallel generation |
-| [Export Formats](Export-Formats) | FHIR R4 and JSON output formats |
-| [Performance & Scaling](Performance) | Multi-process generation and benchmarks |
+| [Export Formats](Export-Formats) | What ends up in a bundle, and in what shape |
+| [Performance & Scaling](Performance) | Measured cost per patient and how to run large populations |
 | [Known Limitations](Known-Limitations) | What does not work yet, and where it is tracked |
 | [Testing](Testing) | Running tests and writing new ones |
 | [Contributing](Contributing) | How to contribute to Synthea |
@@ -34,16 +34,56 @@ Synthea simulates patient lifecycles, applying disease progression, medications 
 
 Because the data is generated from models rather than learned from real records, it carries no patient privacy risk by construction.
 
+## What a generated patient looks like
+
+A 10-patient run, ages 0–90, produces **23 FHIR resource types**:
+
+```
+AllergyIntolerance  CarePlan     CareTeam       Claim          Condition
+Coverage            Device       DiagnosticReport              DocumentReference
+Encounter           ExplanationOfBenefit        Goal           ImagingStudy
+Immunization        Location     MedicationAdministration
+MedicationRequest   Observation  Organization   Patient
+Practitioner        PractitionerRole            Procedure      Provenance
+```
+
+Every encounter carries a clinical note. Here is one, verbatim from a generated record:
+
+```
+2000-02-05
+
+# Chief Complaint
+- medication review due (situation)
+
+# History of Present Illness
+Laila is a newborn non hispanic white female.
+
+# Social History
+Patient comes from a high socioeconomic background.
+Patient currently has Aetna.
+
+# Allergies
+aspirin
+
+# Vital Signs
+- Body Height: 53.4 cm
+- Body Weight: 4.3 kg
+- Body mass index (BMI) [Ratio]: 15.1 kg/m2
+```
+
 ## Key Features
 
 - **99 top-level disease modules** (256 JSON files including submodules) — diabetes, heart disease, COVID-19, cancer, mental health, and more
-- **FHIR R4 output** — transaction or collection bundles
+- **Identity and a body** — names, addresses, identifiers, and height, weight and BMI tracked through the CDC growth charts, so a child's measurements are correlated across their whole childhood
+- **Real facilities and clinicians** — 50,000 bundled facilities, with a patient keeping one primary care practice and largely one clinician
+- **Insurance, costs and claims** — coverage across a lifetime, care priced from the bundled cost tables, and the cost split between payer and patient at the time of care
+- **Clinical notes** — free text per encounter, exported as `DocumentReference` and as plain text
+- **Valid FHIR R4** — bundles are validated against the R4B models in CI; a generated run produces zero validation issues, zero JSON nulls and zero dangling references
 - **Reproducible by seed** — the same seed produces the same population, on one worker or many ([details](Reproducibility))
 - **Full Generic Module Framework value support** — distributions, attribute and vital-sign sources, real durations ([details](Module-Value-Forms))
-- **Onset separate from diagnosis** — a condition is recorded when it starts and linked to the visit that finds it, so the record carries a true onset date
 - **Python API** — integrate generation into your own pipelines
 
-Several features described in the original project are **not yet implemented here** — notably patient identity, vital signs, mortality, provider and insurance modelling, and valid US Core FHIR. See [Known Limitations](Known-Limitations).
+Some things described in the original project are **still not implemented here** — notably NDJSON bulk export, a CSV exporter, locale packs for anywhere outside the United States, and calibration against published population statistics. See [Known Limitations](Known-Limitations).
 
 ## Repository
 

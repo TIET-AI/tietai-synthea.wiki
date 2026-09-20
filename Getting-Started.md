@@ -80,17 +80,20 @@ Each run produces a structured output directory:
 ```
 output/
 ├── fhir/
-│   ├── hospitalInformation*.json   # Facility bundle
-│   ├── practitionerInformation*.json
-│   └── <PatientName>_*.json        # One bundle per patient
-├── csv/                            # CSV tables (if enabled)
-└── metadata/
-    └── simulation.json             # Run statistics
+│   └── <PatientName>_<uuid>.json   # One bundle per patient
+├── notes/                          # if exporter.text.export = true
+│   └── <PatientName>_<uuid>.txt    # Every clinical note for that patient
+└── json/                           # if exporter.json.export = true
+    └── <PatientName>_<uuid>.json   # Raw internal object, pre-FHIR
 ```
+
+Each patient bundle holds their whole record — 23 resource types in a run
+spanning all ages, including a clinical note per encounter. See
+[Export Formats](Export-Formats).
 
 ## Next Steps
 
 - [Configure output formats and generation options](Configuration)
 - [Explore the full CLI reference](CLI-Reference)
 - [Use the Python API in your code](Python-API)
-- [Learn about the 231 disease modules](Disease-Modules)
+- [Learn about the bundled disease modules](Disease-Modules)

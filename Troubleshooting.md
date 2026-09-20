@@ -61,7 +61,7 @@ for seed in $(seq 0 1000 9000); do
 done
 ```
 
-Or set `exporter.append_mode = true` and `exporter.csv.export = true` to stream rows incrementally.
+Each batch writes its files and frees the memory it used, so peak usage stays bounded by the batch size rather than the total population.
 
 ---
 
@@ -120,17 +120,24 @@ uv run python -m synthea.validate_module resources/modules/my_module.json
 
 ---
 
-## CSV files are empty after generation
+## Enabling CSV or C-CDA raises NotImplementedError
 
-**Cause:** CSV export is disabled by default.
+**Cause:** Neither exporter exists. The configuration keys are recognised so
+that a config file written for upstream Synthea does not fail with an unknown
+key, but setting them to `true` refuses at start-up rather than silently
+producing nothing.
 
-**Fix:**
+**Fix:** Use the exporters that work — FHIR R4, raw JSON, and plain-text
+clinical notes:
 
 ```properties
-exporter.csv.export = true
+exporter.fhir.export = true
+exporter.json.export = true
+exporter.text.export = true
 ```
 
-Or add `-c` with a properties file that enables it.
+A CSV exporter matching the upstream layout is tracked in
+[#42](https://github.com/TIET-AI/tietai-synthea/issues/42).
 
 ---
 

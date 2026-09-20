@@ -1,12 +1,14 @@
 # Export Formats
 
-Synthea can export synthetic patient data in three formats: **FHIR R4**, **CSV**, and **JSON**. Each is controlled independently in `synthea.properties`.
+*Accurate as of 1.3.0.*
+
+Three exporters work: **FHIR R4**, **plain-text notes**, and **raw JSON**. Each is controlled independently in `synthea.properties`.
+
+> **CSV and C-CDA do not exist.** Setting `exporter.csv.export` or `exporter.ccda.export` raises `NotImplementedError` at start-up, naming the issue that tracks it. That is deliberate — it used to fail obscurely or silently, which left you believing you had output you did not have. See [Known Limitations](Known-Limitations).
 
 ## FHIR R4 (default)
 
-FHIR R4 is enabled by default. Each patient is exported as a transaction Bundle containing all their clinical resources.
-
-### Enable
+Enabled by default. Each patient is exported as one Bundle containing their whole record.
 
 ```properties
 exporter.fhir.export = true
@@ -15,144 +17,149 @@ exporter.fhir.export = true
 ### Output structure
 
 ```
-output/fhir/
-├── hospitalInformation<timestamp>.json     # Organization / Location resources
-├── practitionerInformation<timestamp>.json # Practitioner resources
-├── Ada_Howell_<uuid>.json                  # One Bundle per patient
-└── ...
+output/
+├── fhir/
+│   ├── Ada_Howell_a1b2c3d4.json     # one Bundle per patient
+│   └── ...
+└── notes/                            # if exporter.text.export = true
+    ├── Ada_Howell_a1b2c3d4.txt
+    └── ...
 ```
+
+Filenames use the patient's name unless `exporter.use_uuid_filenames = true`.
 
 ### Bundle contents
 
-Each patient bundle includes:
+A 10-patient run over ages 0–90 produces these 23 resource types. Counts are from that run, to give a sense of proportion.
 
-| Resource | Description |
-|----------|-------------|
-| `Patient` | Demographics, identifiers, address |
-| `Encounter` | All clinical visits |
-| `Condition` | Active and historical diagnoses |
-| `MedicationRequest` | Prescriptions |
-| `Observation` | Labs, vitals, social history |
-| `Procedure` | Surgical and clinical procedures |
-| `Immunization` | Vaccination history |
-| `AllergyIntolerance` | Known allergies |
-| `CarePlan` | Active care plans |
-| `DiagnosticReport` | Lab and imaging reports |
-| `ImagingStudy` | Radiology studies |
-| `Claim` | Insurance claims |
-| `ExplanationOfBenefit` | EOB records |
-| `Coverage` | Insurance coverage periods |
-| `Organization` | Providers and payers |
-| `Practitioner` | Clinicians |
+| Resource | Count | What it carries |
+|---|---|---|
+| `Patient` | 10 | Demographics, address, four typed identifiers |
+| `Encounter` | 416 | Every visit, with its facility and clinician |
+| `Observation` | 2644 | Labs, vitals, social history |
+| `Immunization` | 656 | Vaccination history |
+| `Claim` | 416 | One per priced encounter |
+| `ExplanationOfBenefit` | 416 | How each claim was split between payer and patient |
+| `DocumentReference` | 416 | The clinical note for each encounter |
+| `Condition` | 97 | Diagnoses, with true onset dates |
+| `Procedure` | 73 | Procedures performed |
+| `Organization` | 47 | Facilities and insurers |
+| `Practitioner` | 44 | Clinicians |
+| `PractitionerRole` | 44 | What each clinician does where |
+| `Coverage` | 42 | Insurance periods across a lifetime |
+| `DiagnosticReport` | 28 | Panels, referencing their Observations |
+| `MedicationRequest` | 28 | Prescriptions with dosage and refills |
+| `CarePlan` | 27 | Care plans, with goals and a care team |
+| `CareTeam` | 27 | Who is looking after the patient |
+| `Location` | 19 | Where a facility physically is |
+| `AllergyIntolerance` | 10 | Allergies, with reactions and criticality |
+| `Provenance` | 10 | One per patient: this record was generated |
+| `Goal` | 4 | Care plan goals |
+| `ImagingStudy` | 3 | Radiology studies (metadata; no pixels) |
+| `MedicationAdministration` | 1 | Drugs given during a visit, not prescribed |
 
-### POST to a FHIR server
+`Device` and `SupplyDelivery` are also supported. `Device` appears in larger populations; `SupplyDelivery` currently never does — see [Known Limitations](Known-Limitations).
+
+### Validity
+
+Bundles are validated against the R4B models from `fhir.resources` in CI. A generated run produces:
+
+- **0** validation issues
+- **0** JSON nulls (FHIR has no null; an absent value is an absent field)
+- **0** dangling `urn:uuid:` references
+
+That last one matters for transaction bundles. Resources are emitted in dependency order — goals and the care team before the CarePlan that references them, reports after their Observations, and the `Provenance` last because it targets everything else — because a transaction bundle is applied in order and a reference to an entry that does not exist yet will not resolve.
+
+### Transaction vs collection
 
 ```properties
-exporter.fhir.server_url = https://fhir.example.com/r4
-exporter.fhir.transaction_bundle = true
+exporter.fhir.transaction_bundle = true    # POST-able transaction bundle
+exporter.fhir.use_us_core = true           # tag resources with US Core profiles
 ```
 
-### Python: load a bundle
+### Load a bundle
 
 ```python
+import base64
 import json
 from pathlib import Path
 
-bundle_path = Path("output/fhir/Jane_Doe_abc123.json")
-bundle = json.loads(bundle_path.read_text())
+bundle = json.loads(Path("output/fhir/Ada_Howell_a1b2c3d4.json").read_text())
 
 for entry in bundle["entry"]:
-    rt = entry["resource"]["resourceType"]
-    print(rt)
+    resource = entry["resource"]
+    if resource["resourceType"] == "DocumentReference":
+        note = base64.b64decode(
+            resource["content"][0]["attachment"]["data"]
+        ).decode("utf-8")
+        print(note)
+        break
 ```
 
 ---
 
-## CSV
+## Clinical notes
 
-CSV export produces one table per resource type — useful for database ingestion and analytics.
-
-### Enable
+Every finished encounter gets a note: chief complaint, history of present illness, social history, allergies, medications, vitals, and an assessment and plan.
 
 ```properties
-exporter.csv.export = true
+generate.clinical_notes = true     # default; set false to omit notes entirely
+exporter.text.export = true        # also write one .txt per patient
 ```
 
-### Tables generated
+Notes always appear in the FHIR bundle as a `DocumentReference` when `generate.clinical_notes` is on:
 
-| File | Contents |
-|------|---------|
-| `patients.csv` | One row per patient |
-| `encounters.csv` | All encounters |
-| `conditions.csv` | All diagnoses |
-| `medications.csv` | All medication orders |
-| `observations.csv` | Labs and vitals |
-| `procedures.csv` | All procedures |
-| `immunizations.csv` | Vaccines |
-| `allergies.csv` | Allergy records |
-| `careplans.csv` | Care plan entries |
-| `claims.csv` | Insurance claims |
-| `claims_transactions.csv` | Line items |
-| `payers.csv` | Payer / insurance info |
-| `providers.csv` | Provider info |
-| `organizations.csv` | Facility info |
-| `devices.csv` | Medical device records |
+- base64 `text/plain` in `content.attachment.data`
+- category `clinical-note`
+- linked to its encounter via `context.encounter`
+- authored by the encounter's clinician, with the facility as custodian
 
-### Load into pandas
+With `exporter.text.export`, you additionally get `output/notes/<patient>.txt` holding every note for that patient in order — useful when you want to read a record rather than load it.
+
+### Post-processing hook
+
+If you want notes rewritten in a clinician's voice by a language model, there is a seam for it. Nothing in this package calls out to such a service.
 
 ```python
-import pandas as pd
+from synthea.world import notes
 
-patients = pd.read_csv("output/csv/patients.csv")
-conditions = pd.read_csv("output/csv/conditions.csv")
+def polish(text, person, encounter):
+    return my_llm.rewrite(text)
 
-diabetic = conditions[conditions["DESCRIPTION"].str.contains("diabetes", case=False)]
-diabetic_ids = diabetic["PATIENT"].unique()
-
-diabetic_patients = patients[patients["Id"].isin(diabetic_ids)]
-print(diabetic_patients[["FIRST", "LAST", "BIRTHDATE", "GENDER"]].head())
+notes.set_post_processor(polish)
 ```
+
+A hook that raises is logged and the rendered note is kept, so a broken integration cannot silently lose your notes.
 
 ---
 
-## JSON (raw)
+## Raw JSON
 
-Raw JSON export writes the internal Synthea patient object, before FHIR mapping. Useful for debugging modules or building custom exporters.
-
-### Enable
+Writes the internal Synthea patient object, before FHIR mapping. Useful for debugging modules or building custom exporters.
 
 ```properties
 exporter.json.export = true
 ```
 
-Output: `output/json/<PatientName>_<uuid>.json`
+Output: `output/json/<patient>.json`
 
 ---
 
-## Controlling Output
+## Controlling output
 
 ```properties
 # Where files are written
 exporter.baseDirectory = ./output/
 
-# Use UUID filenames (avoids special characters in patient names)
+# UUID filenames instead of patient names
 exporter.use_uuid_filenames = false
-
-# Append to existing CSV files (false = overwrite each run)
-exporter.append_mode = false
-
-# Skip living patients (emit deceased only)
-exporter.only_living = false
 ```
 
-## Enabling All Three Formats
+To generate deceased patients only, use the CLI flag `--only-dead` rather than
+a configuration key.
 
-```bash
-uv run synthea -p 100 -c <(cat <<EOF
-exporter.fhir.export = true
-exporter.csv.export = true
-exporter.json.export = true
-exporter.baseDirectory = ./output/
-EOF
-)
-```
+## See also
+
+- [Configuration](Configuration) — every configuration key
+- [Known Limitations](Known-Limitations) — what is not exported, and why
+- [Reproducibility](Reproducibility) — the same seed produces the same bundles, byte for byte

@@ -1,100 +1,96 @@
 # Performance & Scaling
 
-## Multi-Threading
+*Accurate as of 1.3.0.*
 
-Synthea uses a `ThreadPoolExecutor` internally. Pass `--threads N` or set `generate.thread_pool_size` in the config:
+## What a patient costs
 
-```bash
-# Use 8 threads
-uv run synthea -p 10000 --threads 8
+**Roughly 3.7 seconds per patient** across all 104 modules for ages 0–90, including the full FHIR export with notes and claims. A 10-patient run takes about 40 seconds.
 
-# Equivalent via config
-uv run synthea -p 10000 -c perf.properties
-# perf.properties: generate.thread_pool_size = 8
+Cost scales with how much life you simulate. A population of 20–40 year olds is far cheaper than one spanning 0–90, because most of the cost is timesteps: every module is asked to run on every timestep of every patient's life.
+
+| Population | Ages | Approx. wall clock |
+|---|---|---|
+| 3 | 0–90 | ~11 s |
+| 10 | 0–90 | ~40 s |
+| 100 | 0–90 | ~6 min |
+| 1 000 | 0–90 | ~1 h |
+
+These are measured on a Windows laptop with the full module set. Restricting `--module` or narrowing the age range changes them substantially.
+
+> **This is the main practical limitation of the generator today.** It is comfortable for hundreds of patients and painful above a few thousand. See [#71](https://github.com/TIET-AI/tietai-synthea/issues/71).
+
+## What has already been fixed
+
+Two order-of-magnitude problems were removed in 1.3.0. Both are worth knowing about if you are profiling your own modules, because both were invisible in the output.
+
+**Lookup tables were re-parsed on every lookup.** `LookupTableTransition` read every cell of every candidate row each time it was consulted — stripping the string, splitting on `-`, calling `float` — across a few hundred rows, once per module per timestep. Profiling a 3-patient run put 195 of 221 seconds inside the matcher: **88% of the cost of generating a patient was re-parsing CSV text that never changes.** Tables are now compiled once.
+
+```
+3-patient profiled run:  221s -> 29.8s   (7.4x)
+full test suite:         305s -> 200s
 ```
 
-> **Note:** With more than 1 thread, generation order across patients is non-deterministic. For fully reproducible output, use `--threads 1`.
+**Record lookups were quadratic.** `has_active_condition`, `has_active_medication`, `has_active_careplan` and `get_latest_observation` each scanned the whole record, and the logic engine calls them every timestep for every module — so cost grew with the square of the record size, which got much worse when 1.2.0 made records larger. Entries are now indexed by code as they start and removed as they end.
 
-## Reference Benchmarks
+```
+6 patients aged 40-85:   24.10 -> 14.76 s/patient   (39%)
+```
 
-Tests run on an 8-core Linux machine with SSD storage, Python 3.11, UV:
+## Where the time goes now
 
-| Population | Threads | FHIR export | Time |
-|-----------|---------|-------------|------|
-| 100 | 1 | yes | ~3 s |
-| 1 000 | 4 | yes | ~8 s |
-| 10 000 | 8 | yes | ~55 s |
-| 100 000 | 16 | yes | ~9 min |
+After those fixes, the profile is flat: no single hot spot dominates. The remaining cost is the state machine itself — 104 modules × every timestep × every patient — which is why [#71](https://github.com/TIET-AI/tietai-synthea/issues/71) calls for a compiled or vectorised core rather than another targeted fix.
 
-CSV export adds ~10–15% overhead. JSON export adds ~5%.
+To profile your own run:
 
-## Memory Optimization
+```bash
+python -m cProfile -o profile.stats -m synthea -p 3
+python -m pstats profile.stats
+# sort tottime
+# stats 20
+```
 
-Each `Person` object holds the full clinical history in memory before export. For very large populations:
+Sort by `tottime`, not `cumulative` — cumulative time will point at the simulation loop, which tells you nothing you did not already know.
+
+## Parallel generation
+
+```bash
+synthea -p 1000 --threads 8
+```
+
+Patient N depends only on `(population seed, N)`, so **the population is identical however many workers you use** and whatever order they finish in. This is asserted by test. See [Reproducibility](Reproducibility).
+
+## Large populations
+
+Because a patient's output depends only on its seed, you can split a run across processes or machines with non-overlapping seed ranges and merge the results safely:
+
+```bash
+synthea -p 5000 -s 0    --threads 8 -o ./out-a &
+synthea -p 5000 -s 5000 --threads 8 -o ./out-b &
+wait
+```
+
+To bound memory, generate in batches — each `Person` holds its full clinical history in memory until export:
 
 ```python
-# Generate in batches of 100 to bound memory usage
-from synthea import Generator, GeneratorOptions
+from synthea.engine.generator import Generator, GeneratorOptions
 
-opts = GeneratorOptions()
-opts.threads = 1  # single thread keeps memory predictable
+options = GeneratorOptions()
+options.population_size = 100
 
-for batch_seed in range(0, 10_000, 100):
-    opts.population_size = 100
-    opts.seed = batch_seed
-    Generator(opts).run()
-    # Each batch writes files and frees memory
+for seed in range(0, 10_000, 100):
+    options.seed = seed
+    Generator(options).run()   # each batch writes and frees
 ```
 
-## Profiling
+## Reducing cost
 
-```bash
-# Profile a 100-patient run
-uv run python -m cProfile -o profile.stats -m synthea -p 100
+- **Narrow the age range.** `-a 30-50` simulates a fraction of the timesteps of `-a 0-90`.
+- **Run fewer modules.** `-m diabetes -m hypertension` instead of all 104.
+- **Turn off exporters you do not use.** `generate.clinical_notes = false` and `exporter.json.export = false`.
+- **Use `exporter.use_uuid_filenames = true`** for very large runs, to avoid long filenames.
 
-# Inspect results
-uv run python -m pstats profile.stats
-# In pstats: sort cumulative; stats 20
-```
+## See also
 
-## Compiled Dependencies
-
-```bash
-# Install with compiled C extensions where available
-uv pip install --compile .
-```
-
-## PyPy
-
-```bash
-# Run with PyPy for ~2× speedup on pure-Python code
-uv venv --python pypy3.9
-uv pip install -e .
-uv run synthea -p 1000
-```
-
-## Disk I/O
-
-For large runs, FHIR output produces one file per patient — on spinning disks this becomes the bottleneck. Recommendations:
-
-- Use SSD or tmpfs for `exporter.baseDirectory`
-- Enable `exporter.use_uuid_filenames = true` to avoid filesystem overhead from long patient names
-- Disable unused export formats (`exporter.csv.export = false`)
-- If posting to a FHIR server, set `exporter.fhir.server_url` and disable file output to skip disk writes entirely
-
-## Distributed Generation
-
-For populations > 1 million, run multiple Synthea processes with non-overlapping seed ranges:
-
-```bash
-# Process A: patients 0–499 999
-uv run synthea -p 500000 -s 0 --threads 8 -o ./output-a &
-
-# Process B: patients 500 000–999 999
-uv run synthea -p 500000 -s 500000 --threads 8 -o ./output-b &
-
-wait
-# Merge: cat output-a/csv/patients.csv output-b/csv/patients.csv > patients.csv
-```
-
-Because each patient's output depends only on its seed and the module definitions, merging outputs from different seed ranges is safe.
+- [Reproducibility](Reproducibility) — why parallel runs stay identical
+- [Known Limitations](Known-Limitations) — where performance sits among the other gaps
+- [Configuration](Configuration)

@@ -205,7 +205,7 @@ from synthea import Generator, GeneratorOptions
 
 config = Config()
 config.set("exporter.fhir.export", "true")
-config.set("exporter.csv.export", "true")
+config.set("exporter.text.export", "true")   # plain-text clinical notes
 config.set("generate.thread_pool_size", "8")
 
 opts = GeneratorOptions()

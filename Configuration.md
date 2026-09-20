@@ -1,5 +1,7 @@
 # Configuration
 
+*Accurate as of 1.3.0.*
+
 Synthea is configured via a `synthea.properties` file. The built-in defaults live at `resources/synthea.properties`; pass a custom file with `-c path/to/file.properties`.
 
 ## Using a Configuration File
@@ -18,11 +20,16 @@ Settings in your file override the built-in defaults. You only need to include t
 # FHIR R4 output (default: true)
 exporter.fhir.export = true
 
-# CSV tabular output (default: false)
-exporter.csv.export = false
-
 # Raw JSON output (default: false)
 exporter.json.export = false
+
+# Plain-text clinical notes, one file per patient (default: false)
+exporter.text.export = false
+
+# CSV and C-CDA are NOT implemented. Setting either to true raises
+# NotImplementedError at start-up rather than failing obscurely later.
+exporter.csv.export = false
+exporter.ccda.export = false
 
 # Output root directory
 exporter.baseDirectory = ./output/
@@ -30,18 +37,25 @@ exporter.baseDirectory = ./output/
 # Use UUID filenames instead of patient names
 exporter.use_uuid_filenames = false
 
-# Append to existing files instead of overwriting
-exporter.append_mode = false
-
-# Include only living patients in export
-exporter.only_living = false
-
-# FHIR server URL to POST bundles (empty = write files only)
-exporter.fhir.server_url =
-
 # FHIR bundle type: transaction or collection
 exporter.fhir.transaction_bundle = true
+
+# Tag resources with US Core profiles
+exporter.fhir.use_us_core = true
 ```
+
+> **Keys that are recognised but do nothing.** These appear in configuration
+> files written for upstream Synthea and are accepted without error, but
+> nothing in this implementation reads them: `exporter.append_mode`,
+> `exporter.only_living`, `exporter.fhir.server_url`,
+> `generate.reference_year`, `generate.modules.enabled`,
+> `generate.modules.disabled`, `generate.geography.state`,
+> `generate.geography.city`, `generate.geography.use_demographics`.
+>
+> To restrict modules use `-m` on the command line, for location use
+> `--state` / `--city` or the positional `LOCATION`, and for deceased-only
+> output use `--only-dead`. Posting bundles to a FHIR server is not
+> implemented; write the files and post them yourself.
 
 ### Generator settings
 
@@ -64,6 +78,19 @@ generate.timestep = 604800000
 # Reference year for age calculations (default: current year)
 generate.reference_year = 2026
 ```
+
+### Clinical notes
+
+```properties
+# Write a clinical note for every finished encounter (default: true).
+# Notes are exported as a FHIR DocumentReference, and additionally as text
+# files when exporter.text.export is on.
+generate.clinical_notes = true
+```
+
+Set this to `false` if you do not want `DocumentReference` resources in your
+bundles. See [Export Formats](Export-Formats) for the note format and the
+post-processing hook.
 
 ### Cost settings
 
@@ -100,25 +127,34 @@ generate.modules.disabled =
 
 ### Insurance / payer settings
 
-```properties
-# Percentage of patients with no insurance (0.0–1.0)
-generate.payers.insurance_uninsured_rate = 0.08
+Coverage is **not** configured through properties. Eligibility is decided in
+code from the patient's age and socioeconomic status, and plans are read from
+the bundled payer tables:
 
-# Transition age from CHIP to adult insurance
-generate.payers.insurance_transition_year = 26
+```
+65 or over   -> Medicare
+low income   -> Medicaid (74% take-up), else the coverage gap
+otherwise    -> a private plan available in the patient's state
 ```
 
-## Example: FHIR-only export with a remote server
+The constants live in `synthea/world/payer.py` (`MEDICARE_AGE`,
+`MEDICAID_TAKEUP`, `EMPLOYER_SHARE`) and the annual switch chance in
+`synthea/modules/core/health_insurance.py`. See
+[Known Limitations](Known-Limitations) for what this model does and does not
+claim to reproduce.
+
+## Example: FHIR-only, transaction bundles
 
 ```properties
 exporter.fhir.export = true
-exporter.csv.export = false
 exporter.json.export = false
-exporter.fhir.server_url = https://fhir.example.com/r4
 exporter.fhir.transaction_bundle = true
 generate.thread_pool_size = 8
 generate.default_population = 500
 ```
+
+The bundles are written to disk as transaction bundles, ready to POST. This
+implementation does not post them for you.
 
 ## Example: Large population benchmark
 
@@ -128,8 +164,12 @@ generate.default_population = 10000
 exporter.use_uuid_filenames = true
 exporter.baseDirectory = /data/synthea-output/
 exporter.fhir.export = true
-exporter.csv.export = true
+generate.clinical_notes = false
 ```
+
+Turning notes off is worth it for a large benchmark run: it removes a
+`DocumentReference` per encounter, which is the largest single contributor to
+bundle size.
 
 ## Programmatic Configuration Override
 
