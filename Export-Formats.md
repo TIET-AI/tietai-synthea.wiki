@@ -1,6 +1,6 @@
 # Export Formats
 
-*Accurate as of 1.4.0.*
+*Accurate as of 1.4.1.*
 
 Three exporters work: **FHIR R4**, **plain-text notes**, and **raw JSON**. Each is controlled independently in `synthea.properties`.
 
@@ -59,6 +59,54 @@ A 10-patient run over ages 0–90 produces these 23 resource types. Counts are f
 | `MedicationAdministration` | 1 | Drugs given during a visit, not prescribed |
 
 `Device` and `SupplyDelivery` are also supported. `Device` appears in larger populations; `SupplyDelivery` currently never does — see [Known Limitations](Known-Limitations).
+
+### Reference ranges and interpretation
+
+*Since 1.4.1.*
+
+A lab Observation carries the interval its value should be read against, and a
+high/low/normal flag derived from it:
+
+```json
+{
+  "valueQuantity": {"value": 85.3, "unit": "fL", "code": "fL"},
+  "referenceRange": [{"low": {"value": 80.0}, "high": {"value": 100.0}}],
+  "interpretation": [{"coding": [{"code": "N", "display": "Normal"}]}]
+}
+```
+
+Intervals are keyed by LOINC in `reference_ranges.json`, with sex and age
+variants where those are clinically standard. **A code with no known interval
+carries neither element** — the range is never guessed.
+
+These are conventional adult intervals. Real ranges are established per
+laboratory and per method, so nothing here is authoritative for interpreting a
+real result — but it does mean the value arrives with the interval it was meant
+to be compared against.
+
+The flag is *derived* from the range rather than stored separately, so the two
+cannot disagree. Only `H`, `L` and `N`: never `HH`/`LL`, because a critical
+threshold is not the top of a reference interval.
+
+### Panel members agree with each other
+
+*Since 1.4.1.*
+
+MCV, MCH and MCHC are definitions, not independent measurements:
+
+```
+MCV = HCT x 10 / RBC    MCH = HGB x 10 / RBC    MCHC = HGB x 100 / HCT
+```
+
+The modules draw each independently, so before 1.4.1 they contradicted each
+other — 6 of 8 red-cell panels had an MCV more than 3 fL from what their own
+HCT and RBC implied. They are now derived at the point the panel is recorded:
+**HGB, MCV and MCHC are independent; HCT, RBC and MCH follow**. HGB carries the
+severity of an anaemia and MCV its classification, so keeping those preserves
+what the module meant.
+
+Globulin is total protein minus albumin, and a white-cell differential is
+scaled to 100% rather than clamped, so a neutrophilia still reads as one.
 
 ### Validity
 

@@ -1,6 +1,6 @@
 # Known Limitations
 
-*Accurate as of 1.4.0.*
+*Accurate as of 1.4.1.*
 
 This page exists so you can judge whether the generator is fit for what you need before you build on it. Everything here is tracked, none of it is a regression, and the [CHANGELOG](https://github.com/TIET-AI/tietai-synthea/blob/main/CHANGELOG.md) carries the same list per release.
 
@@ -77,6 +77,13 @@ Roughly **3.7 seconds per patient** across all modules for ages 0–90, includin
 
 That is fine for hundreds or low thousands of patients and painful above that. The target of a million patients an hour is [#71](https://github.com/TIET-AI/tietai-synthea/issues/71) and would need a compiled or vectorised state-machine core. See [Performance](Performance) for what has already been done and where the remaining time goes.
 
+## Lab fidelity
+
+- **Protein fractions and the white-cell differential do not fire** in a small generated population. Both are correct and directly tested, but not exercised end to end by a generated run.
+- **Reference intervals cover the common codes only.** Of the 174 distinct LOINC observation codes the modules use, the CBC, metabolic, lipid and vital-sign ones have intervals; the rest carry no range and so no flag. That is deliberate — a guessed range is worse than none.
+- Intervals are **conventional adult values**, not a specific laboratory's. Real ranges are established per lab, per analyser and per method.
+- There is still **no clinical plausibility validator** as a CLI command or CI gate ([#49](https://github.com/TIET-AI/tietai-synthea/issues/49)). Algebraic identities within a panel and flag-versus-range agreement are now asserted by test, but physiological bounds and reference-change-value screening across serial measurements are not. A checker of that shape would have caught [#113](https://github.com/TIET-AI/tietai-synthea/issues/113) before a user had to.
+
 ## Companion artefacts
 
 - No ECG waveforms or DICOM images behind an `ImagingStudy` — the study is metadata only. ([#50](https://github.com/TIET-AI/tietai-synthea/issues/50))
@@ -87,6 +94,13 @@ That is fine for hundreds or low thousands of patients and painful above that. T
 ## What is *not* a limitation any more
 
 Listed because older notes, blog posts and earlier versions of this page still mention them.
+
+**Fixed in 1.4.1:**
+
+- Lab observations carrying no `referenceRange` and no `interpretation` ([#113](https://github.com/TIET-AI/tietai-synthea/issues/113))
+- Red-cell indices contradicting each other, because MCV, MCH and MCHC are definitions the modules were drawing independently ([#113](https://github.com/TIET-AI/tietai-synthea/issues/113))
+- Globulin not equalling total protein minus albumin, and a differential not summing to 100%
+- A patient with no recorded gender silently losing the reference range for haemoglobin, haematocrit, red cell count and creatinine
 
 **Fixed in 1.3.0:**
 
